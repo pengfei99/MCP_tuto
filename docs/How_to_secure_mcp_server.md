@@ -1,6 +1,15 @@
 # Secure MCP server
 
-## Authentication and Authorization
+
+## 1. Authentication and Authorization
+
+- **Over `stdio`:** The server runs under the local OS user's permissions; access control relies on the operating 
+           system and local environment variables. HTTP-based OAuth flows should not be used for `stdio` transports.
+- **Over HTTP:** Authorization is optional at the transport layer, but when authentication is required, the MCP 
+          specification defines an authorization framework based on **OAuth 2.1** (leveraging Protected Resource Metadata
+           and Authorization Server Metadata so the MCP server acts as an OAuth Resource Server). Depending on internal 
+            deployment constraints, simpler mechanisms (such as Bearer tokens or short-lived JWTs behind an API gateway) may also be used.
+- All network communications must be encrypted in transit (**HTTPS / TLS**).
 
 ### Option 1 : jetons statiques (tests, petit nombre d'utilisateurs)
 
@@ -80,3 +89,22 @@ Ces mesures complètent l'authentification mais ne la remplacent pas :
 ### Recommandation
 Développement : l'option 1, avec les jetons dans une variable d'environnement.
 Production : l'option 3 (ou l'option 2 si les clients sont des programmes et non des personnes), derrière HTTPS (option 4), avec des droits par outil via require_scopes.
+
+
+## 2. Specific Risks and Mitigations
+
+| Risk                                  | Description | Mitigations |
+|---------------------------------------|-------------|-------------|
+| Indirect prompt injection             | External content read by a tool (web page, document, email) embeds hidden instructions that manipulate the LLM. | Human approval for state-changing actions, strict input/output scoping, isolating untrusted data. |
+| Tool poisoning                        | A tool's name or description contains hidden instructions designed to hijack model behavior. | Install only trusted servers, audit tool metadata and schemas before enabling them. |
+| Malicious or compromised server       | A third-party server exfiltrates data or executes unauthorized code. | Server allowlisting, source code review, sandboxing/containerization. |
+| Over-privileged access                | A server holds broader permissions than required for its intended task. | Principle of least privilege, granular OAuth scopes per tool. |
+| Token passthrough                     | A server forwards an upstream user token directly to downstream APIs without audience validation or token exchange. | Treated as a critical anti-pattern in MCP security guidance; use dedicated, audience-bound tokens. |
+| Unauthenticated network exposure      | An HTTP MCP server is reachable without authentication or origin checks. | Mandatory authentication, `Origin` header validation, reverse proxy and firewall rules. |
+
+## 3. Specific Considerations for CASD
+
+- **Strict data boundaries:** No MCP server connected to an external AI service may provide access to individual-level data, health data, or data protected by statistical confidentiality (*secret statistique*), in accordance with the CASD AI Charter.
+- **Governance and sign-off:** Any deployment of an MCP server on CASD infrastructure—or any connection to a third-party MCP server—must be submitted to the **RSMI** (Information Systems Security Officer) for security review; any processing involving personal data must be coordinated with the **DPO** (Data Protection Officer).
+- **Auditability and logging:** Internal MCP servers must log tool invocations (user identity, timestamp, tool name, and execution status) while ensuring sensitive payloads or metadata are not leaked into external LLM provider logs.
+
