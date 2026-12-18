@@ -9,6 +9,8 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "fastmcp>=4.2.6",
+    "langgraph",
+    "llama-cpp-python",
 ]
 
 [project.scripts]
